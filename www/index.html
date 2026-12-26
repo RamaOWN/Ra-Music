@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0f">
+  <title>Musikku</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1 id="pageTitle">Cari Lagu</h1>
+    <button id="openSettings" class="icon" aria-label="Pengaturan"></button>
+  </header>
+
+  <main>
+    <section id="tab-search" class="tab active">
+      <form id="searchForm">
+        <input id="searchInput" type="search" placeholder="Judul lagu atau artis" autocomplete="off" enterkeyhint="search">
+      </form>
+      <ul id="searchList" class="list"></ul>
+    </section>
+
+    <section id="tab-queue" class="tab">
+      <ul id="queueList" class="list"></ul>
+    </section>
+
+    <section id="tab-library" class="tab">
+      <div id="playlistChips" class="chips"></div>
+      <div id="playlistActions" class="row-actions"></div>
+      <ul id="libraryList" class="list"></ul>
+    </section>
+
+    <section id="tab-lyrics" class="tab">
+      <div id="lyricsBox" class="lyrics"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div id="player">
+      <div class="now">
+        <img id="npArt" alt="">
+        <div class="meta">
+          <div id="npTitle" class="title">Belum ada lagu</div>
+          <div id="npArtist" class="sub">Cari lagu untuk mulai</div>
+        </div>
+        <button id="favBtn" class="icon" aria-label="Favorit"></button>
+      </div>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu">
+      <div class="times"><span id="timeNow">0:00</span><span id="timeTotal">0:00</span></div>
+      <div class="controls">
+        <button id="shuffleBtn" class="icon" aria-label="Acak"></button>
+        <button id="prevBtn" class="icon" aria-label="Sebelumnya"></button>
+        <button id="playBtn" class="play" aria-label="Putar atau jeda"></button>
+        <button id="nextBtn" class="icon" aria-label="Berikutnya"></button>
+        <button id="repeatBtn" class="icon" aria-label="Ulangi"></button>
+      </div>
+    </div>
+    <nav>
+      <button data-tab="search" data-title="Cari Lagu" class="active">Cari</button>
+      <button data-tab="queue" data-title="Antrean Putar">Antrean</button>
+      <button data-tab="library" data-title="Koleksi">Koleksi</button>
+      <button data-tab="lyrics" data-title="Lirik">Lirik</button>
+    </nav>
+  </footer>
+
+  <div id="settings" class="overlay" hidden>
+    <header>
+      <h1>Pengaturan</h1>
+      <button id="closeSettings" class="text">Tutup</button>
+    </header>
+    <form id="settingsForm">
+      <label>Backend URL
+        <input id="backendUrl" type="url" placeholder="https://user-space.hf.space" autocapitalize="off" autocomplete="off" required>
+      </label>
+      <label>API Key
+        <input id="apiKey" type="password" autocomplete="off" required>
+      </label>
+      <button type="submit" class="primary">Simpan &amp; tes koneksi</button>
+      <p id="settingsStatus" class="sub"></p>
+    </form>
+  </div>
+
+  <div id="sheet" class="overlay sheet" hidden>
+    <div class="panel">
+      <div id="sheetTitle" class="title"></div>
+      <div id="sheetOptions"></div>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
+  <audio id="audio" preload="auto"></audio>
+
+  <script src="js/store.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
