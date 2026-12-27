@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0b0f">
+  <meta name="theme-color" content="#060607">
   <title>Musikku</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=20261231">
 </head>
 <body>
   <header>
@@ -36,31 +36,32 @@
     </section>
   </main>
 
-  <footer>
-    <div id="player">
-      <div class="now">
-        <img id="npArt" alt="">
-        <div class="meta">
-          <div id="npTitle" class="title">Belum ada lagu</div>
-          <div id="npArtist" class="sub">Cari lagu untuk mulai</div>
-        </div>
-        <button id="favBtn" class="icon" aria-label="Favorit"></button>
+  <div id="player" role="button" tabindex="0" aria-label="Buka pemutar lagu">
+    <div class="now">
+      <img id="npArt" alt="">
+      <div class="meta">
+        <div id="npTitle" class="title">Belum ada lagu</div>
+        <div id="npArtist" class="sub">Cari lagu untuk mulai</div>
       </div>
-      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu">
-      <div class="times"><span id="timeNow">0:00</span><span id="timeTotal">0:00</span></div>
-      <div class="controls">
-        <button id="shuffleBtn" class="icon" aria-label="Acak"></button>
-        <button id="prevBtn" class="icon" aria-label="Sebelumnya"></button>
-        <button id="playBtn" class="play" aria-label="Putar atau jeda"></button>
-        <button id="nextBtn" class="icon" aria-label="Berikutnya"></button>
-        <button id="repeatBtn" class="icon" aria-label="Ulangi"></button>
-      </div>
+      <button id="favBtn" class="icon" aria-label="Favorit"></button>
     </div>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu">
+    <div class="times"><span id="timeNow">0:00</span><span id="timeTotal">0:00</span></div>
+    <div class="controls">
+      <button id="shuffleBtn" class="icon" aria-label="Acak"></button>
+      <button id="prevBtn" class="icon" aria-label="Sebelumnya"></button>
+      <button id="playBtn" class="play" aria-label="Putar atau jeda"></button>
+      <button id="nextBtn" class="icon" aria-label="Berikutnya"></button>
+      <button id="repeatBtn" class="icon" aria-label="Ulangi"></button>
+    </div>
+  </div>
+
+  <footer>
     <nav>
-      <button data-tab="search" data-title="Cari Lagu" class="active">Cari</button>
-      <button data-tab="queue" data-title="Antrean Putar">Antrean</button>
-      <button data-tab="library" data-title="Koleksi">Koleksi</button>
-      <button data-tab="lyrics" data-title="Lirik">Lirik</button>
+      <button data-tab="search" data-title="Cari Lagu" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span>Cari</span></button>
+      <button data-tab="queue" data-title="Antrean Putar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h10M17 12v7l4-3.500z"/></svg><span>Antrean</span></button>
+      <button data-tab="library" data-title="Koleksi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4.500 14.500"/></svg><span>Koleksi</span></button>
+      <button data-tab="lyrics" data-title="Lirik"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Lirik</span></button>
     </nav>
   </footer>
 
@@ -81,6 +82,45 @@
     </form>
   </div>
 
+  <div id="expandedPlayer" class="overlay full-player" hidden>
+    <header class="full-player-header">
+      <button id="closeExpandedPlayer" class="icon expanded-close" aria-label="Tutup pemutar"></button>
+      <div>
+        <div class="full-player-label">Sedang diputar</div>
+        <div id="fullSource" class="sub"></div>
+      </div>
+      <button id="fullMore" class="icon" aria-label="Opsi lagu"></button>
+    </header>
+
+    <div class="full-player-content">
+      <div class="album-shell">
+        <img id="fullArt" alt="Sampul album">
+        <div id="fullArtFallback" class="album-fallback" aria-hidden="true">
+          <span>Musikku</span>
+        </div>
+      </div>
+      <div class="full-track">
+        <div class="full-meta">
+          <div>
+            <div id="fullTitle" class="full-title">Belum ada lagu</div>
+            <div id="fullArtist" class="sub">Cari lagu untuk mulai</div>
+          </div>
+          <button id="fullDlBtn" class="icon" aria-label="Unduh"></button>
+          <button id="fullFavBtn" class="icon" aria-label="Favorit"></button>
+        </div>
+        <input id="fullSeek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu penuh">
+        <div class="times"><span id="fullTimeNow">0:00</span><span id="fullTimeTotal">0:00</span></div>
+        <div class="full-controls">
+          <button id="fullShuffleBtn" class="icon" aria-label="Acak"></button>
+          <button id="fullPrevBtn" class="icon" aria-label="Sebelumnya"></button>
+          <button id="fullPlayBtn" class="play" aria-label="Putar atau jeda"></button>
+          <button id="fullNextBtn" class="icon" aria-label="Berikutnya"></button>
+          <button id="fullRepeatBtn" class="icon" aria-label="Ulangi"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="sheet" class="overlay sheet" hidden>
     <div class="panel">
       <div id="sheetTitle" class="title"></div>
@@ -91,8 +131,9 @@
   <div id="toast" role="status"></div>
   <audio id="audio" preload="auto"></audio>
 
-  <script src="js/store.js"></script>
-  <script src="js/player.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/store.js?v=20261229"></script>
+  <script src="js/downloads.js?v=20261231"></script>
+  <script src="js/player.js?v=20261231"></script>
+  <script src="js/app.js?v=20261231"></script>
 </body>
 </html>

@@ -37,10 +37,11 @@ const Player = (() => {
   function load(autoplay = true) {
     const track = current();
     if (!track) return;
-    if (!Api.configured()) return emit({ type: 'error', message: 'Atur server dulu di Pengaturan' });
+    const offline = Downloads.url(track.videoId); // lagu yang sudah diunduh tidak perlu server
+    if (!offline && !Api.configured()) return emit({ type: 'error', message: 'Atur server dulu di Pengaturan' });
     loadedId = track.videoId;
     wantPlay = autoplay;
-    audio.src = Api.streamUrl(track.videoId);
+    audio.src = offline || Api.streamUrl(track.videoId);
     if (autoplay) play();
     persist();
     updateMetadata();
