@@ -238,7 +238,7 @@ const Player = (() => {
     }
     native?.update({
       title: track.title || '', artist: track.artist || '', album: track.album || APP_NAME,
-      artwork: track.thumbnail || DEFAULT_ARTWORK, playing, position, duration,
+      artwork: track.thumbnail || '', playing, position, duration,
     }).catch((err) => console.warn(err.message));
   }
 
@@ -291,7 +291,6 @@ const Player = (() => {
   }
   native?.addListener('action', ({ action, position }) => actions[action]?.(position));
 
-  audio.addEventListener('play', () => { wantPlay = true; syncState(); });
   audio.addEventListener('playing', () => { failures = 0; wantPlay = true; syncState(); });
   audio.addEventListener('pause', () => {
     // Saat ganti src atau lagu habis, event pause bukan berarti user menjeda
