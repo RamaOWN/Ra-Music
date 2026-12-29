@@ -47,3 +47,48 @@ const Library = {
     Library.save();
   }
 };
+
+const PLAY_HISTORY_KEY = 'playHistory';
+const PLAY_HISTORY_LIMIT = 50;
+
+const PlayHistory = {
+  load() {
+    const data = Store.load(PLAY_HISTORY_KEY, []);
+    return Array.isArray(data) ? data : [];
+  },
+  record(track) {
+    if (!track?.videoId) return;
+    const list = PlayHistory.load();
+    const existing = list.find((item) => item.videoId === track.videoId);
+    const now = Date.now();
+    if (existing) {
+      existing.title = track.title || existing.title;
+      existing.artist = track.artist || existing.artist || '';
+      existing.thumbnail = track.thumbnail || existing.thumbnail || '';
+      existing.duration = track.duration || existing.duration || '';
+      existing.album = track.album || existing.album || '';
+      existing.url = track.url || existing.url || '';
+      existing.playCount = (Number(existing.playCount) || 0) + 1;
+      existing.lastPlayed = now;
+    } else {
+      list.push({
+        videoId: track.videoId,
+        title: track.title || '',
+        artist: track.artist || '',
+        thumbnail: track.thumbnail || '',
+        duration: track.duration || '',
+        album: track.album || '',
+        url: track.url || '',
+        playCount: 1,
+        lastPlayed: now,
+      });
+    }
+    list.sort((a, b) => (b.playCount || 0) - (a.playCount || 0) || (b.lastPlayed || 0) - (a.lastPlayed || 0));
+    Store.save(PLAY_HISTORY_KEY, list.slice(0, PLAY_HISTORY_LIMIT));
+  },
+  top(limit = 8) {
+    return PlayHistory.load()
+      .sort((a, b) => (b.playCount || 0) - (a.playCount || 0) || (b.lastPlayed || 0) - (a.lastPlayed || 0))
+      .slice(0, limit);
+  },
+};

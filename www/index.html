@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#060607">
   <title>Musikku</title>
-  <link rel="stylesheet" href="css/style.css?v=20261231">
+  <link rel="stylesheet" href="css/style.css?v=20261232">
 </head>
 <body>
   <header>
@@ -18,7 +18,21 @@
       <form id="searchForm">
         <input id="searchInput" type="search" placeholder="Judul lagu atau artis" autocomplete="off" enterkeyhint="search">
       </form>
-      <ul id="searchList" class="list"></ul>
+      <div id="searchDiscover" class="search-discover">
+        <p id="searchConfigHint" class="discover-hint" hidden>Atur server dulu lewat tombol Pengaturan</p>
+        <section class="discover-section" aria-labelledby="genreHeading">
+          <h2 id="genreHeading" class="section-heading">Jelajahi Genre</h2>
+          <div id="genreGrid" class="genre-grid"></div>
+        </section>
+        <section id="frequentSection" class="discover-section" aria-labelledby="frequentHeading" hidden>
+          <div class="section-head">
+            <h2 id="frequentHeading" class="section-heading">Sering Diputar</h2>
+            <span class="section-meta">Teratas</span>
+          </div>
+          <ul id="frequentList" class="list"></ul>
+        </section>
+      </div>
+      <ul id="searchList" class="list" hidden></ul>
     </section>
 
     <section id="tab-queue" class="tab">
@@ -131,9 +145,9 @@
   <div id="toast" role="status"></div>
   <audio id="audio" preload="auto"></audio>
 
-  <script src="js/store.js?v=20261229"></script>
+  <script src="js/store.js?v=20261232"></script>
   <script src="js/downloads.js?v=20261231"></script>
-  <script src="js/player.js?v=20261231"></script>
-  <script src="js/app.js?v=20261231"></script>
+  <script src="js/player.js?v=20261233"></script>
+  <script src="js/app.js?v=20261232"></script>
 </body>
 </html>

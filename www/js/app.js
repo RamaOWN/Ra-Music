@@ -26,6 +26,15 @@ let lyrics = { id: null, synced: null, line: -1 };
 let seeking = false;
 let toastTimer;
 
+const GENRES = [
+  { name: 'Pop Indonesia', desc: 'Pop lokal terbaru', theme: 'pop-id' },
+  { name: 'Indie', desc: 'Santai & alternatif', theme: 'indie' },
+  { name: 'Lo-Fi', desc: 'Beat chill & fokus', theme: 'lofi' },
+  { name: 'Barat Hits', desc: 'Tangga lagu dunia', theme: 'barat' },
+  { name: 'Jazz', desc: 'Klasik & smooth', theme: 'jazz' },
+  { name: 'Rock', desc: 'Energi & gitar', theme: 'rock' },
+];
+
 function toast(message) {
   $('toast').textContent = message;
   $('toast').classList.add('show');
@@ -98,10 +107,94 @@ function renderList(list, tracks, { onPlay, extra = [], emptyText, currentIndex 
   });
 }
 
+function renderGenres() {
+  const grid = $('genreGrid');
+  if (!grid || grid.childElementCount) return;
+  grid.replaceChildren(...GENRES.map((genre) => {
+    const card = el('button', `genre-card genre-${genre.theme}`);
+    card.type = 'button';
+    card.setAttribute('aria-label', `Cari genre ${genre.name}`);
+    card.append(
+      el('span', 'genre-name', genre.name),
+      el('span', 'genre-desc', genre.desc),
+    );
+    card.onclick = () => {
+      $('searchInput').value = genre.name;
+      runSearch(genre.name);
+    };
+    return card;
+  }));
+}
+
+function renderFrequent() {
+  const section = $('frequentSection');
+  const list = $('frequentList');
+  if (!section || !list) return;
+  const tracks = PlayHistory.top(8);
+  section.hidden = !tracks.length;
+  if (!tracks.length) {
+    list.replaceChildren();
+    return;
+  }
+  const playingId = Player.current()?.videoId;
+  list.replaceChildren();
+  tracks.forEach((track) => {
+    const isCurrent = track.videoId === playingId;
+    const row = el('li', isCurrent ? 'track current' : 'track');
+    const img = el('img');
+    img.loading = 'lazy';
+    img.alt = '';
+    const art = Downloads.art(track.videoId) || track.thumbnail;
+    if (art) img.src = art;
+    const meta = el('div', 'meta');
+    const sub = el('div', 'sub');
+    const state = el('span', 'dl-state');
+    state.dataset.id = track.videoId;
+    paintDownloadState(state);
+    sub.append(state, [track.artist, track.duration].filter(Boolean).join(' • '));
+    meta.append(el('div', 'title', track.title), sub);
+    const count = el('span', 'play-count', `${track.playCount || 1}×`);
+    count.setAttribute('aria-label', `Diputar ${track.playCount || 1} kali`);
+    const more = el('button', 'icon');
+    more.innerHTML = icon('more');
+    more.setAttribute('aria-label', 'Opsi lagu');
+    more.onclick = (e) => { e.stopPropagation(); trackMenu(track, []); };
+    row.append(img, meta, count, more);
+    row.onclick = () => Player.setQueue([track]);
+    list.append(row);
+  });
+}
+
+function renderSearchDiscover() {
+  $('searchConfigHint').hidden = Api.configured();
+  renderGenres();
+  renderFrequent();
+}
+
+function syncSearchView() {
+  const hasQuery = Boolean($('searchInput').value.trim());
+  $('searchDiscover').hidden = hasQuery;
+  $('searchList').hidden = !hasQuery;
+  if (!hasQuery) renderSearchDiscover();
+}
+
 function renderSearch() {
+  const hasQuery = Boolean($('searchInput').value.trim());
+  if (!hasQuery) {
+    $('searchDiscover').hidden = false;
+    $('searchList').hidden = true;
+    renderSearchDiscover();
+    return;
+  }
+  $('searchDiscover').hidden = true;
+  $('searchList').hidden = false;
+  if (!searchResults.length) {
+    $('searchList').replaceChildren(el('li', 'empty', 'Tekan Enter / Cari untuk mencari lagu'));
+    return;
+  }
   renderList($('searchList'), searchResults, {
     onPlay: (i) => Player.setQueue([searchResults[i]]), // radio dari lagu ini
-    emptyText: Api.configured() ? 'Cari lagu favoritmu' : 'Atur server dulu lewat tombol Pengaturan',
+    emptyText: 'Tidak ada hasil',
   });
 }
 
@@ -353,12 +446,18 @@ document.querySelectorAll('nav button').forEach((button) => {
 });
 
 let searchSeq = 0;
-$('searchForm').onsubmit = async (e) => {
-  e.preventDefault();
-  const q = $('searchInput').value.trim();
-  if (!q) return;
+async function runSearch(rawQuery) {
+  const q = rawQuery.trim();
+  if (!q) {
+    searchSeq++;
+    searchResults = [];
+    syncSearchView();
+    return;
+  }
   $('searchInput').blur();
   const seq = ++searchSeq;
+  $('searchDiscover').hidden = true;
+  $('searchList').hidden = false;
   $('searchList').replaceChildren(el('li', 'empty', 'Mencari…'));
   try {
     const { results } = await Api.get('/search', { q });
@@ -370,7 +469,27 @@ $('searchForm').onsubmit = async (e) => {
     if (seq !== searchSeq) return;
     $('searchList').replaceChildren(el('li', 'empty', err.message));
   }
+}
+
+$('searchForm').onsubmit = (e) => {
+  e.preventDefault();
+  runSearch($('searchInput').value);
 };
+
+$('searchInput').addEventListener('input', () => {
+  const q = $('searchInput').value.trim();
+  if (!q) {
+    searchSeq++;
+    searchResults = [];
+    syncSearchView();
+  } else {
+    $('searchDiscover').hidden = true;
+    $('searchList').hidden = false;
+    if (!searchResults.length) {
+      $('searchList').replaceChildren(el('li', 'empty', 'Tekan Enter / Cari untuk mencari lagu'));
+    }
+  }
+});
 
 $('openSettings').onclick = () => {
   $('backendUrl').value = settings.url;
@@ -470,6 +589,7 @@ Player.on((event) => {
   renderPlayer();
   renderQueue();
   if (event.type === 'track') {
+    PlayHistory.record(Player.current());
     renderSearch();
     renderLibrary();
     loadLyrics();
