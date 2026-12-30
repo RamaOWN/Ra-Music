@@ -30,12 +30,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
+      - name: Generate proyek Android + pasang kode native
+        run: npm run android:add
 
       - name: Build APK
         working-directory: android

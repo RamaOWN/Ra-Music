@@ -167,77 +167,29 @@ const Player = (() => {
   }
 
   function seek(seconds) {
-    if (!Number.isFinite(audio.duration) || !Number.isFinite(seconds)) return;
+    if (!Number.isFinite(audio.duration)) return;
     audio.currentTime = Math.min(Math.max(seconds, 0), audio.duration);
-    syncPositionState(true);
   }
 
-  // ---------- Media Session: Web API (browser/WebView) + plugin native (APK) ----------
+  // ---------- Media Session: Web API (browser) + plugin native (APK) ----------
   const native = window.Capacitor?.Plugins?.MediaControls;
-  const APP_NAME = 'Musikku';
-  const DEFAULT_ARTWORK = (() => {
-    try { return new URL('img/default-cover.png', window.location.href).href; }
-    catch { return 'img/default-cover.png'; }
-  })();
-  const hasMediaSession = 'mediaSession' in navigator && Boolean(navigator.mediaSession);
-  const session = hasMediaSession ? navigator.mediaSession : null;
-  let lastPositionSync = 0;
-  let metadataRequestId = 0;
-
-  function buildArtwork(src) {
-    const url = src || DEFAULT_ARTWORK;
-    if (url === DEFAULT_ARTWORK) {
-      return [{ src: DEFAULT_ARTWORK, sizes: '512x512', type: 'image/png' }];
-    }
-    return [{ src: url, sizes: '544x544' }];
-  }
-
-  function applyMediaMetadata(track, artworkSrc) {
-    if (!hasMediaSession || typeof window.MediaMetadata !== 'function') return;
-    try {
-      session.metadata = new MediaMetadata({
-        title: track.title || 'Tanpa judul',
-        artist: track.artist || '',
-        album: track.album || APP_NAME,
-        artwork: buildArtwork(artworkSrc),
-      });
-    } catch (err) {
-      console.warn('MediaMetadata gagal:', err?.message || err);
-    }
-  }
-
-  function syncPositionState(force = false) {
-    if (!hasMediaSession || typeof session.setPositionState !== 'function') return;
-    const now = Date.now();
-    if (!force && now - lastPositionSync < 1000) return;
-    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-    if (duration <= 0) return;
-    const position = Math.min(Math.max(audio.currentTime || 0, 0), duration);
-    const playbackRate = Number.isFinite(audio.playbackRate) && audio.playbackRate > 0 ? audio.playbackRate : 1;
-    lastPositionSync = now;
-    try {
-      session.setPositionState({ duration, position, playbackRate });
-    } catch { /* sebagian WebView Android lama belum mendukung */ }
-  }
+  const session = navigator.mediaSession;
 
   function syncState() {
     const track = current();
-    if (!track) {
-      if (hasMediaSession) {
-        try { session.playbackState = 'none'; } catch { /* tidak didukung */ }
-      }
-      return;
-    }
+    if (!track) return;
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-    const position = Math.min(Math.max(audio.currentTime || 0, 0), duration);
+    const position = Math.min(audio.currentTime || 0, duration);
     // wantPlay menjaga status "playing" selama pergantian lagu / buffering
     const playing = wantPlay;
-    if (hasMediaSession) {
-      try { session.playbackState = playing ? 'playing' : 'paused'; } catch { /* tidak didukung */ }
-      syncPositionState(true);
+    if (session) {
+      session.playbackState = playing ? 'playing' : 'paused';
+      try {
+        if (duration > 0) session.setPositionState({ duration, position, playbackRate: 1 });
+      } catch { /* sebagian browser belum mendukung */ }
     }
     native?.update({
-      title: track.title || '', artist: track.artist || '', album: track.album || APP_NAME,
+      title: track.title || '', artist: track.artist || '', album: track.album || '',
       artwork: track.thumbnail || '', playing, position, duration,
     }).catch((err) => console.warn(err.message));
   }
@@ -245,17 +197,11 @@ const Player = (() => {
   function updateMetadata() {
     const track = current();
     if (!track) return;
-    const reqId = ++metadataRequestId;
-    const artUrl = Downloads.art(track.videoId) || track.thumbnail || '';
-    applyMediaMetadata(track, artUrl || DEFAULT_ARTWORK);
-    // Jika thumbnail gagal dimuat, fallback ke gambar default lokal
-    if (artUrl && artUrl !== DEFAULT_ARTWORK) {
-      const probe = new Image();
-      probe.onerror = () => {
-        if (reqId !== metadataRequestId || current()?.videoId !== track.videoId) return;
-        applyMediaMetadata(track, DEFAULT_ARTWORK);
-      };
-      probe.src = artUrl;
+    if (session && window.MediaMetadata) {
+      session.metadata = new MediaMetadata({
+        title: track.title || '', artist: track.artist || '', album: track.album || '',
+        artwork: track.thumbnail ? [{ src: track.thumbnail, sizes: '544x544' }] : [],
+      });
     }
     syncState();
   }
@@ -266,24 +212,14 @@ const Player = (() => {
     previous,
     seek: (position) => seek(position),
   };
-  if (hasMediaSession && typeof session.setActionHandler === 'function') {
+  if (session) {
     const map = {
-      play,
-      pause,
-      stop: pause,
+      play, pause, stop: pause,
       nexttrack: () => next(),
       previoustrack: previous,
-      seekto: (details) => {
-        if (!details || !Number.isFinite(details.seekTime)) return;
-        if (details.fastSeek && typeof audio.fastSeek === 'function') {
-          try { audio.fastSeek(details.seekTime); } catch { seek(details.seekTime); }
-        } else {
-          seek(details.seekTime);
-        }
-        syncPositionState(true);
-      },
-      seekbackward: (details) => seek(audio.currentTime - (details?.seekOffset || 10)),
-      seekforward: (details) => seek(audio.currentTime + (details?.seekOffset || 10)),
+      seekto: (d) => seek(d.seekTime),
+      seekbackward: (d) => seek(audio.currentTime - (d.seekOffset || 10)),
+      seekforward: (d) => seek(audio.currentTime + (d.seekOffset || 10)),
     };
     for (const [name, handler] of Object.entries(map)) {
       try { session.setActionHandler(name, handler); } catch { /* tidak didukung */ }
@@ -298,7 +234,6 @@ const Player = (() => {
     wantPlay = false;
     syncState();
   });
-  audio.addEventListener('timeupdate', () => syncPositionState(false));
   audio.addEventListener('durationchange', syncState);
   audio.addEventListener('seeked', syncState);
   audio.addEventListener('ended', () => next(true));
