@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "android:add": "cap add android && node native/setup.mjs && cap sync android",
+    "android:add": "node native/setup.mjs && cap sync android", node native/setup.mjs && cap sync android",
     "android:sync": "node native/setup.mjs && cap sync android"
   },
   "dependencies": {

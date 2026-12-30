@@ -47,3 +47,53 @@ const Library = {
     Library.save();
   }
 };
+
+const PlayHistory = (() => {
+  const KEY = 'playHistory';
+  const MAX_ITEMS = 60;
+  let items = Store.load(KEY, []);
+  if (!Array.isArray(items)) items = [];
+
+  const save = () => Store.save(KEY, items);
+
+  function record(track) {
+    if (!track?.videoId) return;
+    const now = Date.now();
+    const existing = items.find((item) => item.videoId === track.videoId);
+    if (existing) {
+      existing.title = track.title || existing.title;
+      existing.artist = track.artist || existing.artist || '';
+      existing.thumbnail = track.thumbnail || existing.thumbnail || '';
+      if (track.duration) existing.duration = track.duration;
+      if (track.album) existing.album = track.album;
+      if (track.url) existing.url = track.url;
+      existing.playCount = (Number(existing.playCount) || 0) + 1;
+      existing.lastPlayed = now;
+    } else {
+      items.push({
+        videoId: track.videoId,
+        url: track.url || '',
+        title: track.title || 'Tanpa judul',
+        artist: track.artist || '',
+        thumbnail: track.thumbnail || '',
+        duration: track.duration || '',
+        album: track.album || '',
+        playCount: 1,
+        lastPlayed: now,
+      });
+    }
+    if (items.length > MAX_ITEMS) {
+      items.sort((a, b) => (b.playCount - a.playCount) || (b.lastPlayed - a.lastPlayed));
+      items = items.slice(0, MAX_ITEMS);
+    }
+    save();
+  }
+
+  function top(limit = 8) {
+    return [...items]
+      .sort((a, b) => ((Number(b.playCount) || 0) - (Number(a.playCount) || 0)) || ((Number(b.lastPlayed) || 0) - (Number(a.lastPlayed) || 0)))
+      .slice(0, limit);
+  }
+
+  return { record, top, all: () => [...items] };
+})();

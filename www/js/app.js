@@ -20,8 +20,20 @@ const ICONS = {
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
+const GENRES = [
+  { name: 'Pop Indonesia', tag: 'Hits lokal & romantis', cls: 'genre-pop', icon: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
+  { name: 'Indie', tag: 'Santai & alternatif', cls: 'genre-indie', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z' },
+  { name: 'Lo-Fi', tag: 'Fokus, chill & malam', cls: 'genre-lofi', icon: 'M4 13a8 8 0 0 1 16 0M4 13v4a2 2 0 0 0 2 2h1v-6H4Zm16 0v4a2 2 0 0 1-2 2h-1v-6h3Z' },
+  { name: 'Barat Hits', tag: 'Pop global terkini', cls: 'genre-barat', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20' },
+  { name: 'Jazz', tag: 'Hangat & klasik', cls: 'genre-jazz', icon: 'M9 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 16V4l9 2v4l-9-2' },
+  { name: 'Rock', tag: 'Energi & gitar', cls: 'genre-rock', icon: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z' },
+];
+
 let activeList = 'fav'; // 'fav', 'dl' (unduhan), atau id playlist
 let searchResults = [];
+let searchState = 'idle'; // 'idle' | 'typing' | 'loading' | 'results' | 'empty' | 'error'
+let searchError = '';
+let lastSearchQuery = '';
 let lyrics = { id: null, synced: null, line: -1 };
 let seeking = false;
 let toastTimer;
@@ -69,7 +81,7 @@ function downloadOption(track) {
 }
 
 // ---------- Daftar lagu ----------
-function renderList(list, tracks, { onPlay, extra = [], emptyText, currentIndex } = {}) {
+function renderList(list, tracks, { onPlay, extra = [], emptyText, currentIndex, showPlayCount = false } = {}) {
   list.replaceChildren();
   if (!tracks.length) return list.append(el('li', 'empty', emptyText));
   const playingId = Player.current()?.videoId;
@@ -79,8 +91,11 @@ function renderList(list, tracks, { onPlay, extra = [], emptyText, currentIndex 
     const img = el('img');
     img.loading = 'lazy';
     img.alt = '';
-    const art = Downloads.art(track.videoId) || track.thumbnail;
-    if (art) img.src = art;
+    img.onerror = () => {
+      if (!img.src.endsWith('img/default-cover.png')) img.src = 'img/default-cover.png';
+    };
+    const art = Downloads.art(track.videoId) || track.thumbnail || 'img/default-cover.png';
+    img.src = art;
     const meta = el('div', 'meta');
     const sub = el('div', 'sub');
     const state = el('span', 'dl-state');
@@ -92,17 +107,84 @@ function renderList(list, tracks, { onPlay, extra = [], emptyText, currentIndex 
     more.innerHTML = icon('more');
     more.setAttribute('aria-label', 'Opsi lagu');
     more.onclick = (e) => { e.stopPropagation(); trackMenu(track, extra); };
-    row.append(img, meta, more);
+    row.append(img, meta);
+    if (showPlayCount && track.playCount > 0) {
+      row.append(el('span', 'play-count', `${track.playCount}×`));
+    }
+    row.append(more);
     row.onclick = () => onPlay(i);
     list.append(row);
   });
 }
 
-function renderSearch() {
-  renderList($('searchList'), searchResults, {
-    onPlay: (i) => Player.setQueue([searchResults[i]]), // radio dari lagu ini
-    emptyText: Api.configured() ? 'Cari lagu favoritmu' : 'Atur server dulu lewat tombol Pengaturan',
+function renderGenres() {
+  $('genreGrid').replaceChildren(...GENRES.map((genre) => {
+    const card = el('button', `genre-card ${genre.cls}`);
+    card.type = 'button';
+    card.setAttribute('aria-label', `Jelajahi genre ${genre.name}`);
+    const title = el('span', 'genre-title', genre.name);
+    const tag = el('span', 'genre-tag', genre.tag);
+    const ornament = el('span', 'genre-icon');
+    ornament.setAttribute('aria-hidden', 'true');
+    ornament.innerHTML = `<svg viewBox="0 0 24 24"><path d="${genre.icon}"/></svg>`;
+    card.append(title, tag, ornament);
+    card.onclick = () => {
+      $('searchInput').value = genre.name;
+      runSearch(genre.name);
+    };
+    return card;
+  }));
+}
+
+function renderFrequent() {
+  const frequent = PlayHistory.top(8);
+  const section = $('frequentSection');
+  if (!frequent.length) {
+    section.hidden = true;
+    $('frequentList').replaceChildren();
+    return;
+  }
+  section.hidden = false;
+  renderList($('frequentList'), frequent, {
+    onPlay: (i) => Player.setQueue([frequent[i]]),
+    showPlayCount: true,
   });
+}
+
+function renderSearch() {
+  const q = $('searchInput').value.trim();
+  const notice = $('searchNotice');
+  if (!Api.configured()) {
+    notice.textContent = 'Atur server dulu lewat tombol Pengaturan untuk mencari dan memutar lagu.';
+    notice.hidden = false;
+  } else {
+    notice.hidden = true;
+  }
+
+  if (!q) {
+    $('searchDiscover').hidden = false;
+    $('searchList').hidden = true;
+    renderFrequent();
+    return;
+  }
+
+  $('searchDiscover').hidden = true;
+  $('searchList').hidden = false;
+
+  if (searchState === 'loading') {
+    $('searchList').replaceChildren(el('li', 'empty', 'Mencari…'));
+  } else if (searchState === 'error') {
+    $('searchList').replaceChildren(el('li', 'empty', searchError));
+  } else if (searchState === 'empty') {
+    $('searchList').replaceChildren(el('li', 'empty', 'Tidak ada hasil'));
+  } else if (searchState === 'results' || (searchState === 'typing' && lastSearchQuery === q && searchResults.length)) {
+    renderList($('searchList'), searchResults, {
+      onPlay: (i) => Player.setQueue([searchResults[i]]), // radio dari lagu ini
+      emptyText: 'Tidak ada hasil',
+    });
+  } else {
+    $('searchList').replaceChildren(el('li', 'empty', 'Tekan Cari untuk menampilkan hasil'));
+  }
 }
 
 function renderQueue() {
@@ -353,24 +435,55 @@ document.querySelectorAll('nav button').forEach((button) => {
 });
 
 let searchSeq = 0;
-$('searchForm').onsubmit = async (e) => {
-  e.preventDefault();
-  const q = $('searchInput').value.trim();
-  if (!q) return;
+
+function resetSearchToDiscover() {
+  searchSeq++;
+  searchResults = [];
+  lastSearchQuery = '';
+  searchState = 'idle';
+  searchError = '';
+  renderSearch();
+}
+
+async function runSearch(rawQuery) {
+  const q = rawQuery.trim();
+  if (!q) return resetSearchToDiscover();
   $('searchInput').blur();
   const seq = ++searchSeq;
-  $('searchList').replaceChildren(el('li', 'empty', 'Mencari…'));
+  lastSearchQuery = q;
+  searchState = 'loading';
+  searchError = '';
+  renderSearch();
   try {
     const { results } = await Api.get('/search', { q });
     if (seq !== searchSeq) return;
     searchResults = results;
-    if (!results.length) return $('searchList').replaceChildren(el('li', 'empty', 'Tidak ada hasil'));
+    searchState = results.length ? 'results' : 'empty';
     renderSearch();
   } catch (err) {
     if (seq !== searchSeq) return;
-    $('searchList').replaceChildren(el('li', 'empty', err.message));
+    searchResults = [];
+    searchError = err.message;
+    searchState = 'error';
+    renderSearch();
   }
+}
+
+$('searchForm').onsubmit = (e) => {
+  e.preventDefault();
+  runSearch($('searchInput').value);
 };
+
+$('searchInput').addEventListener('input', () => {
+  const q = $('searchInput').value.trim();
+  if (!q) return resetSearchToDiscover();
+  searchState = (lastSearchQuery === q && searchResults.length) ? 'results' : 'typing';
+  renderSearch();
+});
+
+$('searchInput').addEventListener('search', () => {
+  if (!$('searchInput').value.trim()) resetSearchToDiscover();
+});
 
 $('openSettings').onclick = () => {
   $('backendUrl').value = settings.url;
@@ -470,6 +583,7 @@ Player.on((event) => {
   renderPlayer();
   renderQueue();
   if (event.type === 'track') {
+    PlayHistory.record(Player.current());
     renderSearch();
     renderLibrary();
     loadLyrics();
@@ -508,6 +622,7 @@ $('fullRepeatBtn').innerHTML = icon('repeat');
 $('fullMore').innerHTML = icon('more');
 renderPlayButton();
 renderPlayer();
+renderGenres();
 renderSearch();
 renderQueue();
 renderLibrary();
